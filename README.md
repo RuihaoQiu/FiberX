@@ -6,19 +6,28 @@
 
 **Eight fiber-optic sensors read in parallel, with every absorption dip tracked in real time.**
 
-[Hardware](docs/HARDWARE.md) · [Project layout](#project-layout) · [Single-channel version](https://github.com/RuihaoQiu/FiberX/tree/legacy)
+[One assay, step by step](#one-assay-step-by-step) · [Hardware](docs/HARDWARE.md) · [Project layout](#project-layout) · [Single-channel version](https://github.com/RuihaoQiu/FiberX/tree/legacy)
 
 FiberX is a desktop app for label-free binding experiments with optical fiber sensors. It reads up
 to eight Ocean Optics spectrometers at once, follows how the absorption dip of each fiber moves as
 molecules bind, and moves the probes across a 96-well plate on a 3-axis stage, so a whole assay
 runs from one recipe.
 
+## One assay, step by step
+
+![How an assay runs in FiberX: plan, connect, reference, normalize, track, time series and fit](docs/images/assay-steps.svg)
+
+A five-minute assay on eight fibers: a PBS baseline, an antigen, then a wash. The animation is
+drawn by FiberX's own normalization, dip tracking and curve fitting, run on simulated spectra
+([`scripts/make_animation.py`](scripts/make_animation.py)). The simulation's true rates are
+0.020 and 0.040 s⁻¹; FiberX recovers 0.020 and 0.041 s⁻¹.
+
+## The app
+
 ![FiberX normalized spectra: eight absorption dips with their tracked centroids](docs/images/normalized.png)
 
-<sub>Screenshots show simulated spectra, drawn with
+<sub>Screenshot with simulated spectra, drawn with
 [`scripts/make_screenshots.py`](scripts/make_screenshots.py).</sub>
-
-## What it shows
 
 | View | What you see |
 | --- | --- |
@@ -26,8 +35,6 @@ runs from one recipe.
 | **归一化 (Normalized)** | Each spectrum divided by its reference, with the tracked dip marked |
 | **时序 (Time series)** | Dip position over time: tracked, smoothed, and the raw minimum for comparison |
 | **结果分析 (Analysis)** | Association and dissociation fits for a chosen pair of wells |
-
-![Dip position over time for eight channels: a binding step and a partial wash](docs/images/timeseries.png)
 
 ## How a dip is tracked
 
@@ -75,7 +82,7 @@ src/fiberx/
   viberator.py        temperature, shaking and sample clip
   result_analysis.py  association and dissociation fits
   file_io.py          result and report file names
-scripts/              device probe, read benchmark, screenshot generator
+scripts/              device probe, read benchmark, screenshot and animation generators
 tests/                pytest suite; hardware tests are marked
 docs/                 hardware notes and images
 ```
