@@ -37,11 +37,8 @@ from typing import Any
 
 import numpy as np
 
-
 DEVICE_COUNT = 8
-CHANNEL_SERIAL_NUMBERS = tuple(
-    f"MDG~I400933{serial_suffix}" for serial_suffix in range(14, 22)
-)
+CHANNEL_SERIAL_NUMBERS = tuple(f"MDG~I400933{serial_suffix}" for serial_suffix in range(14, 22))
 STARTUP_TIMEOUT_SECONDS = 20.0
 RESPONSE_TIMEOUT_SECONDS = 10.0
 
@@ -56,8 +53,8 @@ _ERROR = "error"
 
 
 def resource_path(relative_path: str) -> str:
-    """Resolve a bundled resource in development and PyInstaller builds."""
-    base_path = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    """Resolve a resource in the PyInstaller bundle, or else in the launch folder."""
+    base_path = getattr(sys, "_MEIPASS", os.getcwd())
     return os.path.join(base_path, relative_path)
 
 
@@ -263,8 +260,7 @@ class _SeaSdkDevice:
 
             serial_number = self._read_text("seasdk_get_serial_number")
             if serial_number in excluded_serials or (
-                target_serial_number is not None
-                and serial_number != target_serial_number
+                target_serial_number is not None and serial_number != target_serial_number
             ):
                 self.close()
                 continue
@@ -281,9 +277,7 @@ class _SeaSdkDevice:
     def configure(self, integration_time_us: int) -> np.ndarray:
         self.set_integration_time(integration_time_us)
         self._reset_error()
-        pixel_count = self._dll.seasdk_get_formatted_spectrum_length(
-            self.index, byref(self._error)
-        )
+        pixel_count = self._dll.seasdk_get_formatted_spectrum_length(self.index, byref(self._error))
         self._raise_for_error("Reading spectrum length")
         if pixel_count <= 0:
             raise SeaSdkError(f"Invalid spectrum length: {pixel_count}")
@@ -323,9 +317,7 @@ class _SeaSdkDevice:
         )
         self._raise_for_error("Reading spectrum")
         if written != self._pixel_count:
-            raise SeaSdkError(
-                f"Expected {self._pixel_count} intensities, received {written}"
-            )
+            raise SeaSdkError(f"Expected {self._pixel_count} intensities, received {written}")
         return np.ctypeslib.as_array(self._intensity_buffer).copy()
 
     def close(self) -> None:
@@ -364,9 +356,7 @@ class _SeaSdkDevice:
             raise SeaSdkError(f"{operation} failed with error {self._error.value}")
 
 
-def _device_worker(
-    config: _WorkerConfig, command_queue: Any, response_queue: Any
-) -> None:
+def _device_worker(config: _WorkerConfig, command_queue: Any, response_queue: Any) -> None:
     device: _SeaSdkDevice | None = None
     try:
         _pin_current_process(config.core_mask)
@@ -453,17 +443,13 @@ class SignalGenerator:
 
         self.devices = [worker.device for worker in self._workers]
         self.detected_device_count = len(self.devices)
-        self.connected_channel_indices = [
-            device.channel_index for device in self.devices
-        ]
+        self.connected_channel_indices = [device.channel_index for device in self.devices]
         self.missing_channel_indices = [
             channel_index
             for channel_index in range(self.device_count)
             if channel_index not in self.connected_channel_indices
         ]
-        self._workers_by_channel = {
-            worker.device.channel_index: worker for worker in self._workers
-        }
+        self._workers_by_channel = {worker.device.channel_index: worker for worker in self._workers}
         self.wavelengths = [device.wavelengths.copy() for device in self.devices]
         self.pixels = [device.pixel_count for device in self.devices]
         self.models = [device.model for device in self.devices]
@@ -508,9 +494,7 @@ class SignalGenerator:
 
         spectra = [self._receive(worker, _SPECTRUM) for worker in self._workers]
         for spectrum in spectra:
-            self.last_acquisition_seconds[spectrum.channel_index] = (
-                spectrum.acquisition_seconds
-            )
+            self.last_acquisition_seconds[spectrum.channel_index] = spectrum.acquisition_seconds
         return [spectrum.values for spectrum in spectra]
 
     def generate_x1(self) -> np.ndarray:
@@ -565,9 +549,7 @@ class SignalGenerator:
     def _start_workers(self) -> None:
         core_masks = get_physical_core_masks()
         if len(core_masks) < self.device_count:
-            raise RuntimeError(
-                f"Need {self.device_count} physical cores; found {len(core_masks)}"
-            )
+            raise RuntimeError(f"Need {self.device_count} physical cores; found {len(core_masks)}")
 
         claimed_serials: list[str] = []
         for channel_index in range(self.device_count):
@@ -588,16 +570,11 @@ class SignalGenerator:
                 raise
             self._workers.append(worker)
             if worker.device.serial_number in claimed_serials:
-                raise SeaSdkError(
-                    f"Duplicate spectrometer: {worker.device.serial_number}"
-                )
+                raise SeaSdkError(f"Duplicate spectrometer: {worker.device.serial_number}")
             claimed_serials.append(worker.device.serial_number)
 
             target_serial = self.channel_serial_numbers[channel_index]
-            if (
-                target_serial is not None
-                and worker.device.serial_number != target_serial
-            ):
+            if target_serial is not None and worker.device.serial_number != target_serial:
                 raise SeaSdkError(
                     f"Channel {channel_index + 1} expected {target_serial}, "
                     f"received {worker.device.serial_number}"
@@ -627,9 +604,7 @@ class SignalGenerator:
                     raise SpectrometerNotFoundError(
                         f"Channel {config.channel_index + 1}: {payload}"
                     )
-                raise SeaSdkError(
-                    f"Channel {config.channel_index + 1} failed to start: {payload}"
-                )
+                raise SeaSdkError(f"Channel {config.channel_index + 1} failed to start: {payload}")
             return _WorkerClient(process, command_queue, response_queue, payload)
         except Exception:
             if process.is_alive():
@@ -657,9 +632,7 @@ class SignalGenerator:
         return payload
 
     @staticmethod
-    def _get_response(
-        response_queue: Any, channel_index: int, timeout: float
-    ) -> tuple[str, Any]:
+    def _get_response(response_queue: Any, channel_index: int, timeout: float) -> tuple[str, Any]:
         try:
             phase, payload = response_queue.get(timeout=timeout)
         except Empty as exc:
@@ -678,13 +651,9 @@ class SignalGenerator:
         try:
             return self._workers_by_channel[device_index]
         except KeyError as exc:
-            raise SpectrometerNotFoundError(
-                f"Channel {device_index + 1} is not connected"
-            ) from exc
+            raise SpectrometerNotFoundError(f"Channel {device_index + 1} is not connected") from exc
 
-    def _build_integration_times(
-        self, integration_times: Sequence[int] | None
-    ) -> list[int]:
+    def _build_integration_times(self, integration_times: Sequence[int] | None) -> list[int]:
         if integration_times is not None:
             if len(integration_times) != self.device_count:
                 raise ValueError("Provide one integration time per device")
@@ -704,9 +673,7 @@ class SignalGenerator:
         if len(serial_numbers) < self.device_count:
             raise ValueError("Provide at least one serial number per device")
 
-        values = [
-            str(serial_number) for serial_number in serial_numbers[: self.device_count]
-        ]
+        values = [str(serial_number) for serial_number in serial_numbers[: self.device_count]]
         if len(set(values)) != len(values):
             raise ValueError("Spectrometer serial numbers must be unique")
         return values

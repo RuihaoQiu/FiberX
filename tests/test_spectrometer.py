@@ -8,28 +8,24 @@ from unittest.mock import MagicMock, call
 import numpy as np
 import pytest
 
-import spectrometer
-from spectrometer import (
+from fiberx import spectrometer
+from fiberx.spectrometer import (
     CHANNEL_SERIAL_NUMBERS,
     DeviceInfo,
     SeaSdkError,
     SignalGenerator,
-    Spectrum,
     SpectrometerNotFoundError,
+    Spectrum,
 )
 
 
-def make_generator(
-    *, device_count: int = 2, allow_missing: bool = False
-) -> SignalGenerator:
+def make_generator(*, device_count: int = 2, allow_missing: bool = False) -> SignalGenerator:
     """Create an uninitialized generator for tests that need no hardware."""
     generator = SignalGenerator.__new__(SignalGenerator)
     generator.device_count = device_count
     generator.int_time_1 = 1_000
     generator.int_time_2 = 2_000
-    generator.integration_times = (
-        [1_000, 2_000] + [1_000] * device_count
-    )[:device_count]
+    generator.integration_times = ([1_000, 2_000] + [1_000] * device_count)[:device_count]
     generator.channel_serial_numbers = list(CHANNEL_SERIAL_NUMBERS[:device_count])
     generator.allow_missing = allow_missing
     generator._workers = []
@@ -90,9 +86,7 @@ def test_explicit_integration_times_are_copied_as_integers() -> None:
 
 
 def test_default_channel_serial_numbers_are_ordered() -> None:
-    assert CHANNEL_SERIAL_NUMBERS == tuple(
-        f"MDG~I400933{suffix}" for suffix in range(14, 22)
-    )
+    assert CHANNEL_SERIAL_NUMBERS == tuple(f"MDG~I400933{suffix}" for suffix in range(14, 22))
 
 
 def test_serial_mapping_uses_the_first_serials_for_fewer_channels() -> None:
@@ -334,9 +328,7 @@ def test_read_rejects_an_incomplete_spectrum() -> None:
     device._error = c_int()
     device._pixel_count = 3
     device._intensity_buffer = (c_double * 3)(1.0, 2.0, 3.0)
-    device._dll = SimpleNamespace(
-        seasdk_get_formatted_spectrum=MagicMock(return_value=2)
-    )
+    device._dll = SimpleNamespace(seasdk_get_formatted_spectrum=MagicMock(return_value=2))
 
     with pytest.raises(SeaSdkError, match="Expected 3 intensities, received 2"):
         device.read_spectrum()
@@ -348,9 +340,7 @@ def test_read_returns_an_independent_numpy_array() -> None:
     device._error = c_int()
     device._pixel_count = 3
     device._intensity_buffer = (c_double * 3)(1.0, 2.0, 3.0)
-    device._dll = SimpleNamespace(
-        seasdk_get_formatted_spectrum=MagicMock(return_value=3)
-    )
+    device._dll = SimpleNamespace(seasdk_get_formatted_spectrum=MagicMock(return_value=3))
 
     spectrum = device.read_spectrum()
     device._intensity_buffer[0] = 99.0

@@ -1,46 +1,43 @@
 import sys
+import time
 from functools import partial
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
+from matplotlib.backends.backend_qtagg import NavigationToolbar2QT as NavigationToolbar
+from matplotlib.colors import to_hex
+from matplotlib.lines import Line2D
+from PyQt6.QtCore import Qt, QThread, QTimer, pyqtSignal
 from PyQt6.QtWidgets import (
     QApplication,
-    QMainWindow,
+    QFileDialog,
+    QFrame,
     QGridLayout,
     QGroupBox,
-    QWidget,
+    QHBoxLayout,
+    QHeaderView,
     QLabel,
     QLineEdit,
-    QPushButton,
-    QVBoxLayout,
-    QHBoxLayout,
-    QScrollArea,
-    QTabWidget,
-    QSplitter,
-    QFrame,
-    QFileDialog,
-    QTableWidget, 
-    QTableWidgetItem,
+    QMainWindow,
     QMessageBox,
-    QHeaderView,
+    QPushButton,
+    QScrollArea,
+    QSplitter,
+    QTableWidget,
+    QTableWidgetItem,
+    QTabWidget,
+    QVBoxLayout,
+    QWidget,
 )
-from viberator import Viberator
-from controller3d import Controller3d
-from spectrometer import DEVICE_COUNT, SeaSdkError, SignalGenerator, resource_path
-from PyQt6.QtCore import Qt, QTimer, QThread, pyqtSignal
-import matplotlib.pyplot as plt
-from matplotlib.lines import Line2D
-from matplotlib.colors import to_hex
 from scipy.ndimage import gaussian_filter1d
-from matplotlib.backends.backend_qt5agg import (
-    FigureCanvasQTAgg as FigureCanvas,
-    NavigationToolbar2QT as NavigationToolbar,
-)
 
-import pandas as pd
-import numpy as np
-from shapely.geometry import Polygon
-from file_io import make_result_file_name, make_report_file_name
-import time
-
-from result_analysis import analysis
+from fiberx.controller3d import Controller3d
+from fiberx.file_io import make_report_file_name, make_result_file_name
+from fiberx.result_analysis import analysis
+from fiberx.spectrometer import DEVICE_COUNT, SeaSdkError, SignalGenerator
+from fiberx.viberator import Viberator
 
 
 def _make_channel_toggle_button(channel_index, color):
@@ -166,9 +163,7 @@ class SpectrometerControlWindow:
         input_layout = QGridLayout(input_frame)
 
         self.int_entries = []
-        for channel_index, integration_time_ms in enumerate(
-            self.integration_times_ms
-        ):
+        for channel_index, integration_time_ms in enumerate(self.integration_times_ms):
             row = channel_index // 2
             column = (channel_index % 2) * 2
             label = QLabel(f"通道{channel_index + 1}积分(ms):")
@@ -214,14 +209,10 @@ class SpectrometerControlWindow:
             if self.signal_generator is None:
                 self.signal_generator = SignalGenerator(
                     device_count=DEVICE_COUNT,
-                    integration_times=[
-                        value * 1000 for value in integration_times_ms
-                    ],
+                    integration_times=[value * 1000 for value in integration_times_ms],
                     allow_missing=True,
                 )
-                self.active_channel_indices = (
-                    self.signal_generator.connected_channel_indices
-                )
+                self.active_channel_indices = self.signal_generator.connected_channel_indices
                 self.wavelengths = self.signal_generator.generate_all_x()
                 self._update_spectrum_labels()
             else:
@@ -308,9 +299,7 @@ class SpectrometerControlWindow:
                 button = buttons[channel_index]
                 button.setEnabled(is_connected)
                 button.setChecked(is_connected)
-                button.setToolTip(
-                    "" if is_connected else "Spectrometer not connected"
-                )
+                button.setToolTip("" if is_connected else "Spectrometer not connected")
 
     def _show_spectrometer_error(self, error):
         self.pulse_spec()
@@ -339,7 +328,7 @@ class FlowThread(QThread):
             self.controller.start_detect(label=label)
             time.sleep(1)
             self.send_signal.emit(t)
-            time.sleep(t+0.6)
+            time.sleep(t + 0.6)
             self.send_signal.emit(0)
             time.sleep(1)
             self.controller.finish_detect(label=label)
@@ -421,9 +410,7 @@ class ControllerWindows:
                             }
                         """
                 )
-                button.clicked.connect(
-                    lambda _, text=button_label: self.add_textboxes(text)
-                )
+                button.clicked.connect(lambda _, text=button_label: self.add_textboxes(text))
                 self.tab1.layout.addWidget(button, i, j)
                 self.buttons_1.append(button)
 
@@ -476,11 +463,11 @@ class ControllerWindows:
         textbox1 = QLineEdit(self)
         textbox1.setText(f"{label_text}")
 
-        label2 = QLabel(f"时间(秒): ")
+        label2 = QLabel("时间(秒): ")
         textbox2 = QLineEdit(self)
         textbox2.setText(str(time_text))
 
-        label3 = QLabel(f"样品名称: ")
+        label3 = QLabel("样品名称: ")
         textbox3 = QLineEdit(self)
         textbox3.setText(str(sample_text))
 
@@ -500,9 +487,7 @@ class ControllerWindows:
         self.record_counter = 0
 
     def import_path(self):
-        file, _ = QFileDialog.getOpenFileName(
-            self, "导入路径", "", "Excel 文件 (*.xlsx *.xls)"
-        )
+        file, _ = QFileDialog.getOpenFileName(self, "导入路径", "", "Excel 文件 (*.xlsx *.xls)")
         if not file:
             return
         try:
@@ -599,7 +584,6 @@ class ControllerWindows:
         if self.int_timer is not None and self.signal_generator is not None:
             self.int_timer.start(self.sample_interval_ms)
 
-
     @staticmethod
     def _weighted_centroid(x, y, window_size=25):
         idx_min = np.argmin(y)
@@ -619,22 +603,20 @@ class ControllerWindows:
             self.normalized_spectra,
             strict=True,
         ):
-            mask = (wavelengths >= self.FFT_BAND[0]) & (
-                wavelengths <= self.FFT_BAND[1]
-            )
+            mask = (wavelengths >= self.FFT_BAND[0]) & (wavelengths <= self.FFT_BAND[1])
             band_wavelengths = wavelengths[mask]
             reference = normalized_spectrum[mask]
             anchor_index = int(np.argmin(reference))
-            self.fft_references.append({
-                "mask": mask,
-                "n": len(reference),
-                "wavelengths": band_wavelengths,
-                "anchor_index": anchor_index,
-                "frequency_reference": np.fft.rfft(
-                    reference - reference.mean()
-                ),
-                "anchor": float(band_wavelengths[anchor_index]),
-            })
+            self.fft_references.append(
+                {
+                    "mask": mask,
+                    "n": len(reference),
+                    "wavelengths": band_wavelengths,
+                    "anchor_index": anchor_index,
+                    "frequency_reference": np.fft.rfft(reference - reference.mean()),
+                    "anchor": float(band_wavelengths[anchor_index]),
+                }
+            )
 
     def raw_minimum(self, channel_index, normalized_spectrum):
         reference = self.fft_references[channel_index]
@@ -644,9 +626,7 @@ class ControllerWindows:
     def fft_shift(self, channel_index, normalized_spectrum):
         reference = self.fft_references[channel_index]
         spectrum = normalized_spectrum[reference["mask"]]
-        cross = np.conj(reference["frequency_reference"]) * np.fft.rfft(
-            spectrum - spectrum.mean()
-        )
+        cross = np.conj(reference["frequency_reference"]) * np.fft.rfft(spectrum - spectrum.mean())
         length = reference["n"] * self.FFT_UPSAMPLE
         pad = np.zeros(length // 2 + 1, dtype=complex)
         pad[: len(cross)] = cross
@@ -723,9 +703,7 @@ class ControllerWindows:
                 out=np.ones_like(spectrum, dtype=float),
                 where=reference != 0,
             )
-            self.normalized_spectra.append(
-                gaussian_filter1d(np.abs(ratio) * 100, sigma=50)
-            )
+            self.normalized_spectra.append(gaussian_filter1d(np.abs(ratio) * 100, sigma=50))
 
     @staticmethod
     def hybrid_smooth(data, sigma, residual_scale=0.2):
@@ -763,10 +741,7 @@ class ControllerWindows:
             )
 
         sample_count = len(self.centroids[self.active_channel_indices[0]])
-        self.times = [
-            index * self.sample_interval_ms / 1000
-            for index in range(sample_count)
-        ]
+        self.times = [index * self.sample_interval_ms / 1000 for index in range(sample_count)]
 
     def update_plots(self, signal):
         try:
@@ -806,7 +781,7 @@ class ControllerWindows:
         sample_count = len(self.centroids[self.active_channel_indices[0]])
         n_labels.append(sample_count - self.break_idx_list[-1])
         label_column = []
-        for label, n in zip(labels, n_labels):
+        for label, n in zip(labels, n_labels, strict=False):
             label_column += [label] * n
         return label_column
 
@@ -869,10 +844,7 @@ class ControllerWindows:
 
     @staticmethod
     def _offset_labels(labels, row_offset):
-        return [
-            chr(ord(label[0]) + row_offset) + label[1:]
-            for label in labels
-        ]
+        return [chr(ord(label[0]) + row_offset) + label[1:] for label in labels]
 
     def save_results(self):
         result_filename = make_result_file_name()
@@ -933,9 +905,7 @@ class SpectrometerTab1:
                 channel_index,
                 colors[channel_index],
             )
-            button.toggled.connect(
-                partial(self._set_spectrum_channel_visible, channel_index)
-            )
+            button.toggled.connect(partial(self._set_spectrum_channel_visible, channel_index))
             channel_button_layout.addWidget(button)
             self.plot1_channel_buttons.append(button)
         channel_button_layout.addStretch()
@@ -1031,9 +1001,7 @@ class SpectrometerTab2:
                 channel_index,
                 colors[channel_index],
             )
-            button.toggled.connect(
-                partial(self._set_normalized_channel_visible, channel_index)
-            )
+            button.toggled.connect(partial(self._set_normalized_channel_visible, channel_index))
             channel_button_layout.addWidget(button)
             self.plot2_channel_buttons.append(button)
         channel_button_layout.addStretch()
@@ -1155,9 +1123,7 @@ class SpectrometerTab3:
                 channel_index,
                 colors[channel_index],
             )
-            button.toggled.connect(
-                partial(self._set_time_channel_visible, channel_index)
-            )
+            button.toggled.connect(partial(self._set_time_channel_visible, channel_index))
             channel_button_layout.addWidget(button)
             self.plot3_channel_buttons.append(button)
         channel_button_layout.addStretch()
@@ -1282,7 +1248,7 @@ class SpectrometerTab4:
         plot_frame.setFixedHeight(450)
         plot_frame.setFixedWidth(1200)
         plot_layout = QGridLayout(plot_frame)
-        
+
         fig4, self.ax4 = plt.subplots()
         fig4.subplots_adjust(left=0.1, right=0.95, bottom=0.1, top=0.95)
         self.ax4.set_xlabel("Time")
@@ -1305,28 +1271,28 @@ class SpectrometerTab4:
         table_layout.addWidget(self.table)
 
         tab4_layout.addWidget(table_frame, 2, 0)
-    
+
     def choose_files(self):
         files, _ = QFileDialog.getOpenFileNames(self, "选择文件", "", "所有文件 (*)")
         for file in files:
             entry = FileEntry(file)
             self.entries.append(entry)
             self.inner_layout_file.addWidget(entry)
-    
+
     def clear_files(self):
         for i in reversed(range(self.inner_layout_file.count())):
             item = self.inner_layout_file.itemAt(i)
             self.inner_layout_file.removeItem(item)
             item.widget().deleteLater()
         self.entries = []
-    
+
     @staticmethod
     def calculate_kon(k_b, c, m):
         """
         unit of c: ug/ml
         unit of m: kDa
         """
-        k_on = k_b/(c/m*10e-6)
+        k_on = k_b / (c / m * 10e-6)
         return k_on
 
     def analyze(self):
@@ -1337,32 +1303,51 @@ class SpectrometerTab4:
         for entry in self.entries:
             var = entry.get_vars()
             try:
-                (k_b, k_off), data = analysis(file_path=var["filename"], position_on=var["binding_pos"], position_off=var["release_pos"])
+                (k_b, k_off), data = analysis(
+                    file_path=var["filename"],
+                    position_on=var["binding_pos"],
+                    position_off=var["release_pos"],
+                )
                 x, y, y_fit = data
-                k_on = self.calculate_kon(k_b=float(k_b), c=float(var["concentration"]), m=float(var["mass"]))
-                k_d = k_off/k_on
+                k_on = self.calculate_kon(
+                    k_b=float(k_b), c=float(var["concentration"]), m=float(var["mass"])
+                )
+                k_d = k_off / k_on
 
                 self.ax4.plot(x, y, label=var["concentration"])
                 self.ax4.plot(x, y_fit, label="")
 
-                self.results.append([
-                    var["filename"].split('/')[-1],
-                    var["binding_pos"],
-                    var["release_pos"],
-                    var["concentration"],
-                    var["mass"],
-                    f"{k_on:.2e}",
-                    f"{k_off:.2e}",
-                    f"{k_d:.2e}"
-                ])
+                self.results.append(
+                    [
+                        var["filename"].split("/")[-1],
+                        var["binding_pos"],
+                        var["release_pos"],
+                        var["concentration"],
+                        var["mass"],
+                        f"{k_on:.2e}",
+                        f"{k_off:.2e}",
+                        f"{k_d:.2e}",
+                    ]
+                )
             except Exception:
-                QMessageBox.warning(self, "数据读取失败", f"文件 {var['filename']} 读取错误：请检查输入数据！")
+                QMessageBox.warning(
+                    self, "数据读取失败", f"文件 {var['filename']} 读取错误：请检查输入数据！"
+                )
                 continue
         self.ax4.legend()
         self.canvas4.draw()
 
         # 显示结果表格
-        self.header = ["文件", "结合位置", "解离位置", "质量浓度(ug/ml)", "分子质量(K*Da)", "k_on(1/M)", "k_off", "k_d(M)"]
+        self.header = [
+            "文件",
+            "结合位置",
+            "解离位置",
+            "质量浓度(ug/ml)",
+            "分子质量(K*Da)",
+            "k_on(1/M)",
+            "k_off",
+            "k_d(M)",
+        ]
         self.table.setRowCount(len(self.results))
         self.table.setColumnCount(len(self.header))
         self.table.setHorizontalHeaderLabels(self.header)
@@ -1373,15 +1358,14 @@ class SpectrometerTab4:
                 data.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
                 self.table.setItem(i, j, data)
 
-        self.table.horizontalHeader().setSectionResizeMode(
-            QHeaderView.ResizeMode.Stretch
-        )
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.table.horizontalHeader().setStyleSheet(
             "QHeaderView::section {"
             "background-color: #d3d3d3;"  # 浅灰色
             "padding: 4px;"
             "border: 1px solid #c8c8c8;"
-            "}")
+            "}"
+        )
 
     def export_data(self):
         try:
@@ -1395,8 +1379,10 @@ class SpectrometerTab4:
         except AttributeError:
             QMessageBox.warning(self, "导入错误：", "请导入数据并分析。")
 
+
 class FileEntry(QWidget):
     """单个文件的输入块"""
+
     def __init__(self, filename, parent=None):
         super().__init__(parent)
         self.filename = filename
@@ -1408,9 +1394,9 @@ class FileEntry(QWidget):
         label2 = QLabel("结合位置：")
         label3 = QLabel("解离位置：")
         label4 = QLabel("质量浓度(ug/ml):")
-        label5 = QLabel("分子质量(K*Da):")    
+        label5 = QLabel("分子质量(K*Da):")
 
-        self.file_label = QLabel(filename.split('/')[-1])
+        self.file_label = QLabel(filename.split("/")[-1])
         self.file_label.setFixedWidth(300)
         self.binding_pos = QLineEdit()
         self.release_pos = QLineEdit()
@@ -1434,7 +1420,7 @@ class FileEntry(QWidget):
             "binding_pos": self.binding_pos.text(),
             "release_pos": self.release_pos.text(),
             "concentration": self.concentration.text(),
-            "mass": self.mass.text()
+            "mass": self.mass.text(),
         }
 
 
@@ -1459,7 +1445,6 @@ class SpectrometerDisplaceWindows(
         self.build_tab2()
         self.build_tab3()
         self.build_tab4()
-
 
 
 class App(
@@ -1502,8 +1487,12 @@ class App(
         super().closeEvent(event)
 
 
-if __name__ == "__main__":
+def main() -> None:
     app = QApplication(sys.argv)
     window = App()
     window.showMaximized()
     sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()

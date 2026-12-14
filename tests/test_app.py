@@ -1,22 +1,26 @@
 from unittest.mock import patch
+
 import numpy as np
 import pytest
 
-# Patch serial to prevent hardware connection when autoflow is imported
-# (autoflow runs `controller = Controller3d()` at module level)
-with patch("controller3d.serial.Serial"):
-    from autoflow import ControllerWindows
+# Patch serial to prevent hardware connection when fiberx.app is imported
+# (fiberx.app runs `controller = Controller3d()` at module level)
+with patch("fiberx.controller3d.serial.Serial"):
+    from fiberx.app import ControllerWindows
 
 
 # --- find_minimum ---
+
 
 def test_find_minimum_basic():
     y = np.array([3.0, 1.0, 2.0])
     assert ControllerWindows.find_minimum(y) == 1
 
+
 def test_find_minimum_first_element():
     y = np.array([0.0, 1.0, 2.0])
     assert ControllerWindows.find_minimum(y) == 0
+
 
 def test_find_minimum_last_element():
     y = np.array([3.0, 2.0, 1.0])
@@ -25,18 +29,22 @@ def test_find_minimum_last_element():
 
 # --- make_next_labels ---
 
+
 def test_make_next_labels_single():
     assert ControllerWindows.make_next_labels(["A1"]) == ["B1"]
+
 
 def test_make_next_labels_multiple():
     result = ControllerWindows.make_next_labels(["A1", "A3", "C12"])
     assert result == ["B1", "B3", "D12"]
+
 
 def test_make_next_labels_preserves_number():
     assert ControllerWindows.make_next_labels(["G12"]) == ["H12"]
 
 
 # --- find_centroid ---
+
 
 @pytest.fixture
 def cw():
@@ -49,6 +57,7 @@ def test_find_centroid_returns_float(cw):
     cx = cw.find_centroid(x, y)
     assert isinstance(cx, float)
 
+
 def test_find_centroid_near_minimum(cw):
     x = np.linspace(600, 1002, 500)
     y = 1.0 - 0.5 * np.exp(-((x - 850) ** 2) / (2 * 30**2))
@@ -58,6 +67,7 @@ def test_find_centroid_near_minimum(cw):
 
 
 # --- FFT tracking ---
+
 
 @pytest.mark.parametrize("shifted_center", [350, 1_200])
 def test_fft_centroid_tracks_raw_minimum_across_large_shift(cw, shifted_center):
@@ -88,10 +98,12 @@ def test_fft_centroid_tracks_raw_minimum_across_large_shift(cw, shifted_center):
 # --- build_path ---
 # build_path doesn't use self
 
+
 def test_build_path_single():
     inputs = ["A1", "50", "sample1"]
     result = ControllerWindows.build_path(None, inputs)
     assert result == [("A1", 50)]
+
 
 def test_build_path_multiple():
     inputs = ["A1", "30", "s1", "B2", "60", "s2"]
@@ -100,6 +112,7 @@ def test_build_path_multiple():
 
 
 # --- make_label_column ---
+
 
 def test_make_label_column():
     obj = ControllerWindows.__new__(ControllerWindows)
@@ -110,6 +123,7 @@ def test_make_label_column():
 
     labels = obj.make_label_column()
     assert labels == ["A1", "A1", "A1", "B2", "B2"]
+
 
 def test_make_label_column_single_position():
     obj = ControllerWindows.__new__(ControllerWindows)

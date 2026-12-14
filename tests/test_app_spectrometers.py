@@ -14,7 +14,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import QApplication
 
-import autoflow
+from fiberx import app
 
 
 class FakeSignalGenerator:
@@ -30,9 +30,7 @@ class FakeSignalGenerator:
         self.integration_times = integration_times
         self.allow_missing = allow_missing
         self.connected_channel_indices = list(
-            range(device_count)
-            if connected_channel_indices is None
-            else connected_channel_indices
+            range(device_count) if connected_channel_indices is None else connected_channel_indices
         )
         self.missing_channel_indices = [
             channel_index
@@ -40,10 +38,7 @@ class FakeSignalGenerator:
             if channel_index not in self.connected_channel_indices
         ]
         self.detected_device_count = len(self.connected_channel_indices)
-        self.wavelengths = [
-            np.array([400.0, 500.0, 600.0])
-            for _ in self.connected_channel_indices
-        ]
+        self.wavelengths = [np.array([400.0, 500.0, 600.0]) for _ in self.connected_channel_indices]
         self.spectra = [
             np.array([channel, channel + 1, channel + 2], dtype=float)
             for channel in self.connected_channel_indices
@@ -80,17 +75,17 @@ def qt_app():
 @pytest.fixture
 def window(qt_app):
     with (
-        patch("autoflow.Controller3d"),
-        patch("autoflow.Viberator"),
+        patch("fiberx.app.Controller3d"),
+        patch("fiberx.app.Viberator"),
     ):
-        app_window = autoflow.App()
+        app_window = app.App()
     yield app_window
     app_window.pulse_spec()
     app_window.close()
 
 
 def test_spectrum_tab_builds_eight_curves_and_inputs(window) -> None:
-    assert len(window.plot1_lines) == autoflow.DEVICE_COUNT == 8
+    assert len(window.plot1_lines) == app.DEVICE_COUNT == 8
     assert len(window.plot1_channel_buttons) == 8
     assert len(window.plot2_lines) == 8
     assert len(window.plot2_centroid_lines) == 8
@@ -99,7 +94,7 @@ def test_spectrum_tab_builds_eight_curves_and_inputs(window) -> None:
     assert len(window.plot3_smoothed_lines) == 8
     assert len(window.plot3_minimum_lines) == 8
     assert len(window.plot3_channel_buttons) == 8
-    assert len(window.int_entries) == autoflow.DEVICE_COUNT
+    assert len(window.int_entries) == app.DEVICE_COUNT
     assert window.sample_interval_entry.text() == "200"
 
 
@@ -127,7 +122,7 @@ def test_start_spectrometer_acquires_and_plots_all_channels(window) -> None:
         created_generators.append(generator)
         return generator
 
-    with patch("autoflow.SignalGenerator", side_effect=create_generator):
+    with patch("fiberx.app.SignalGenerator", side_effect=create_generator):
         window.start_spec()
 
     generator = created_generators[0]
@@ -139,16 +134,10 @@ def test_start_spectrometer_acquires_and_plots_all_channels(window) -> None:
     assert window.int_timer.isActive()
 
     for channel_index, line in enumerate(window.plot1_lines):
-        np.testing.assert_array_equal(
-            line.get_xdata(), generator.wavelengths[channel_index]
-        )
-        np.testing.assert_array_equal(
-            line.get_ydata(), generator.spectra[channel_index]
-        )
+        np.testing.assert_array_equal(line.get_xdata(), generator.wavelengths[channel_index])
+        np.testing.assert_array_equal(line.get_ydata(), generator.spectra[channel_index])
         assert line.get_label() == f"Channel {channel_index + 1}"
-        assert window.plot2_lines[channel_index].get_label() == (
-            f"Channel {channel_index + 1}"
-        )
+        assert window.plot2_lines[channel_index].get_label() == (f"Channel {channel_index + 1}")
         assert window.plot3_smoothed_lines[channel_index].get_label() == (
             f"Channel {channel_index + 1}"
         )
@@ -163,7 +152,7 @@ def test_start_spectrometer_keeps_disconnected_channels_offline(window) -> None:
             connected_channel_indices=connected_channels,
         )
 
-    with patch("autoflow.SignalGenerator", side_effect=create_generator):
+    with patch("fiberx.app.SignalGenerator", side_effect=create_generator):
         window.start_spec()
 
     assert window.active_channel_indices == connected_channels
@@ -181,9 +170,7 @@ def test_start_spectrometer_keeps_disconnected_channels_offline(window) -> None:
         assert not window.plot1_channel_buttons[channel_index].isEnabled()
         assert not window.plot1_lines[channel_index].get_visible()
 
-    window.reference_spectra = [
-        spectrum.copy() for spectrum in window.spectra
-    ]
+    window.reference_spectra = [spectrum.copy() for spectrum in window.spectra]
     window.update_data_plot2()
     window.update_data()
     window.update_plot2()
@@ -388,8 +375,7 @@ def test_existing_generator_updates_only_connected_channels(window) -> None:
     window.start_spec()
 
     assert generator.integration_updates == [
-        (channel_index, (20 + channel_index) * 1000)
-        for channel_index in connected_channels
+        (channel_index, (20 + channel_index) * 1000) for channel_index in connected_channels
     ]
 
 
@@ -423,9 +409,7 @@ def test_export_sheets_contain_all_eight_channels(window, tmp_path) -> None:
     assert len(reference.columns) == 16
     assert len(normalized.columns) == 16
     assert timing["通道"].tolist() == list(range(1, 9))
-    assert timing["设备序列号"].tolist() == [
-        f"serial-{channel}" for channel in range(1, 9)
-    ]
+    assert timing["设备序列号"].tolist() == [f"serial-{channel}" for channel in range(1, 9)]
 
 
 def test_export_sheets_contain_only_connected_channels(window, tmp_path) -> None:
@@ -477,8 +461,8 @@ def test_invalid_integration_time_is_reported_without_opening_hardware(window) -
     window.signal_generator = None
 
     with (
-        patch("autoflow.SignalGenerator") as generator_class,
-        patch.object(autoflow.QMessageBox, "warning") as warning,
+        patch("fiberx.app.SignalGenerator") as generator_class,
+        patch.object(app.QMessageBox, "warning") as warning,
     ):
         window.start_spec()
 
@@ -491,8 +475,8 @@ def test_flow_cannot_start_before_all_spectrometers_are_ready(window) -> None:
     window.spectra = []
 
     with (
-        patch.object(autoflow.QMessageBox, "warning") as warning,
-        patch("autoflow.FlowThread") as flow_thread,
+        patch.object(app.QMessageBox, "warning") as warning,
+        patch("fiberx.app.FlowThread") as flow_thread,
     ):
         window.start_flow()
 

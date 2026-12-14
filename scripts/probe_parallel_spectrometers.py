@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import ctypes
+import os
 from ctypes import (
     POINTER,
     byref,
@@ -16,16 +18,13 @@ from multiprocessing import get_context
 from pathlib import Path
 from queue import Empty
 from time import perf_counter
-import ctypes
-import os
 
-from spectrometer import CHANNEL_SERIAL_NUMBERS, physical_core_masks
-
+from fiberx.spectrometer import CHANNEL_SERIAL_NUMBERS, physical_core_masks
 
 DEVICE_COUNT = 8
 INTEGRATION_US = 40_000
 COMMAND_TIMEOUT_SECONDS = 20
-DLL_PATH = Path(__file__).with_name("SeaSDKx64.dll")
+DLL_PATH = Path.cwd() / "SeaSDKx64.dll"
 
 
 def configure_dll(dll) -> None:
@@ -75,9 +74,7 @@ def pin_process(core_mask: int) -> None:
     kernel32.GetCurrentProcess.restype = c_void_p
     kernel32.SetProcessAffinityMask.argtypes = [c_void_p, c_size_t]
     kernel32.SetProcessAffinityMask.restype = c_int
-    if not kernel32.SetProcessAffinityMask(
-        kernel32.GetCurrentProcess(), c_size_t(core_mask)
-    ):
+    if not kernel32.SetProcessAffinityMask(kernel32.GetCurrentProcess(), c_size_t(core_mask)):
         raise ctypes.WinError()
 
 
@@ -114,13 +111,8 @@ def device_worker(
             if return_code != 0 or error.value != 0:
                 continue
 
-            candidate_serial = read_text(
-                dll, "seasdk_get_serial_number", candidate_index, error
-            )
-            if (
-                candidate_serial in excluded_serials
-                or candidate_serial != target_serial
-            ):
+            candidate_serial = read_text(dll, "seasdk_get_serial_number", candidate_index, error)
+            if candidate_serial in excluded_serials or candidate_serial != target_serial:
                 error.value = 0
                 dll.seasdk_close_spectrometer(candidate_index, byref(error))
                 continue
@@ -142,9 +134,7 @@ def device_worker(
             return
 
         error.value = 0
-        dll.seasdk_set_integration_time_microsec(
-            opened_index, byref(error), INTEGRATION_US
-        )
+        dll.seasdk_set_integration_time_microsec(opened_index, byref(error), INTEGRATION_US)
         if error.value != 0:
             raise RuntimeError(f"set integration failed with error {error.value}")
 
@@ -154,9 +144,7 @@ def device_worker(
             raise RuntimeError(f"spectrum length={pixels}, error={error.value}")
         wavelengths = (c_double * pixels)()
         error.value = 0
-        written = dll.seasdk_get_wavelengths(
-            opened_index, byref(error), wavelengths, pixels
-        )
+        written = dll.seasdk_get_wavelengths(opened_index, byref(error), wavelengths, pixels)
         if error.value != 0 or written != pixels:
             raise RuntimeError(f"wavelengths={written}/{pixels}, error={error.value}")
 
@@ -221,9 +209,7 @@ def main() -> int:
     context = get_context("spawn")
     core_masks = physical_core_masks()
     if len(core_masks) < DEVICE_COUNT:
-        raise RuntimeError(
-            f"Need {DEVICE_COUNT} physical cores, found {len(core_masks)}"
-        )
+        raise RuntimeError(f"Need {DEVICE_COUNT} physical cores, found {len(core_masks)}")
 
     processes = []
     command_queues = []
@@ -277,8 +263,7 @@ def main() -> int:
         for command_queue in command_queues:
             command_queue.put("read")
         spectra = [
-            result_queue.get(timeout=COMMAND_TIMEOUT_SECONDS)
-            for result_queue in result_queues
+            result_queue.get(timeout=COMMAND_TIMEOUT_SECONDS) for result_queue in result_queues
         ]
         parallel_elapsed = perf_counter() - started
 
@@ -286,9 +271,7 @@ def main() -> int:
             print(f"SPECTRUM {message}")
         passed = all(message.get("ok") for message in spectra)
         print(f"Parallel wall time: {parallel_elapsed * 1000:.2f} ms")
-        print(
-            f"Aggregate rate: " f"{DEVICE_COUNT / parallel_elapsed:.2f} spectra/second"
-        )
+        print(f"Aggregate rate: {DEVICE_COUNT / parallel_elapsed:.2f} spectra/second")
         print("OVERALL: PASS" if passed else "OVERALL: FAIL")
         return 0 if passed else 1
     finally:

@@ -4,8 +4,7 @@ from time import perf_counter
 
 import numpy as np
 
-from spectrometer import DEVICE_COUNT, ParallelSignalGenerator
-
+from fiberx.spectrometer import DEVICE_COUNT, ParallelSignalGenerator
 
 INTEGRATION_US = 40_000
 WARMUP_CYCLES = 3
@@ -13,9 +12,7 @@ MEASURED_CYCLES = 50
 
 
 def main() -> int:
-    generator = ParallelSignalGenerator(
-        integration_times=[INTEGRATION_US] * DEVICE_COUNT
-    )
+    generator = ParallelSignalGenerator(integration_times=[INTEGRATION_US] * DEVICE_COUNT)
     try:
         for _ in range(WARMUP_CYCLES):
             generator.generate_all_y()
@@ -27,9 +24,7 @@ def main() -> int:
             cycle_times.append(perf_counter() - started)
             for channel, spectrum in enumerate(spectra, start=1):
                 if spectrum.size != 4096 or not np.all(np.isfinite(spectrum)):
-                    raise RuntimeError(
-                        f"Invalid spectrum on channel {channel}, cycle {cycle + 1}"
-                    )
+                    raise RuntimeError(f"Invalid spectrum on channel {channel}, cycle {cycle + 1}")
 
         milliseconds = np.asarray(cycle_times) * 1000
         mean_seconds = float(np.mean(cycle_times))
@@ -42,9 +37,7 @@ def main() -> int:
             f"max={np.max(milliseconds):.2f} ms"
         )
         print(f"Per-channel rate: {1.0 / mean_seconds:.2f} samples/second")
-        print(
-            f"Aggregate rate: {DEVICE_COUNT / mean_seconds:.2f} spectra/second"
-        )
+        print(f"Aggregate rate: {DEVICE_COUNT / mean_seconds:.2f} spectra/second")
         print("OVERALL: PASS")
         return 0
     finally:

@@ -6,8 +6,7 @@ from time import perf_counter
 import numpy as np
 import pytest
 
-from spectrometer import DEVICE_COUNT, SeaSdkError, SignalGenerator
-
+from fiberx.spectrometer import DEVICE_COUNT, SeaSdkError, SignalGenerator
 
 RUN_HARDWARE_TESTS = os.getenv("RUN_SPECTROMETER_HARDWARE") == "1"
 INTEGRATION_TIME_US = 40_000
@@ -65,9 +64,9 @@ def test_expected_meters_are_connected(spectrometers: SignalGenerator) -> None:
     print(f"Missing meters: {sorted(missing) or 'none'}")
     print(f"Unexpected meters: {sorted(unexpected) or 'none'}")
 
-    assert len(connected) == len(
-        spectrometers.serial_numbers
-    ), "SeaSDK assigned the same physical meter to more than one channel"
+    assert len(connected) == len(spectrometers.serial_numbers), (
+        "SeaSDK assigned the same physical meter to more than one channel"
+    )
     assert not missing, f"Disconnected meters: {sorted(missing)}"
     assert not unexpected, f"Unrecognized meters: {sorted(unexpected)}"
     assert spectrometers.serial_numbers == list(EXPECTED_SERIAL_NUMBERS)
@@ -135,7 +134,7 @@ def test_parallel_acquisition_is_within_time_limit(
     )
 
     assert p95_ms <= MAX_P95_CYCLE_MS, (
-        f"p95 acquisition time {p95_ms:.2f} ms exceeds " f"{MAX_P95_CYCLE_MS:.2f} ms"
+        f"p95 acquisition time {p95_ms:.2f} ms exceeds {MAX_P95_CYCLE_MS:.2f} ms"
     )
 
 
@@ -146,12 +145,12 @@ def test_repeated_acquisition_has_no_errors(
         spectra = spectrometers.generate_all_y()
         assert len(spectra) == spectrometers.detected_device_count
         for channel, values in enumerate(spectra, start=1):
-            assert (
-                values.size == spectrometers.pixels[channel - 1]
-            ), f"channel {channel} returned the wrong pixel count on cycle {cycle}"
-            assert np.all(
-                np.isfinite(values)
-            ), f"channel {channel} returned invalid values on cycle {cycle}"
+            assert values.size == spectrometers.pixels[channel - 1], (
+                f"channel {channel} returned the wrong pixel count on cycle {cycle}"
+            )
+            assert np.all(np.isfinite(values)), (
+                f"channel {channel} returned invalid values on cycle {cycle}"
+            )
 
 
 def test_integration_time_can_be_changed_and_restored(

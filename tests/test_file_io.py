@@ -1,43 +1,49 @@
-import re
 import os
+import re
 import tempfile
+
 import numpy as np
 import pandas as pd
-import pytest
-from file_io import (
-    make_result_file_name,
-    make_report_file_name,
+
+from fiberx.file_io import (
+    load_file,
     make_dark_file,
     make_ref_file,
+    make_report_file_name,
+    make_result_file_name,
     make_results_file,
     make_results_path,
     save_file,
-    load_file,
     save_sheet,
 )
 
-
 # --- file naming ---
+
 
 def test_make_result_file_name_format():
     name = make_result_file_name()
     assert re.match(r"results-\d{6}-\d{6}\.xlsx", name)
 
+
 def test_make_report_file_name_format():
     name = make_report_file_name()
     assert re.match(r"report-\d{6}-\d{6}\.xlsx", name)
+
 
 def test_make_dark_file_format():
     name = make_dark_file()
     assert re.match(r"dark-\d{6}-\d{6}\.csv", name)
 
+
 def test_make_ref_file_format():
     name = make_ref_file()
     assert re.match(r"ref-\d{6}-\d{6}\.csv", name)
 
+
 def test_make_results_file_format():
     name = make_results_file()
     assert re.match(r"result-\d{6}-\d{6}\.xlsx", name)
+
 
 def test_make_results_path_contains_folder():
     path = make_results_path("data/project")
@@ -46,6 +52,7 @@ def test_make_results_path_contains_folder():
 
 
 # --- save_file / load_file round-trip ---
+
 
 def test_save_and_load_file():
     x = np.array([400.0, 500.0, 600.0])
@@ -59,6 +66,7 @@ def test_save_and_load_file():
         np.testing.assert_array_almost_equal(y_loaded, y)
     finally:
         os.remove(path)
+
 
 def test_save_file_csv_has_correct_columns():
     x = np.array([1.0, 2.0])
@@ -75,6 +83,7 @@ def test_save_file_csv_has_correct_columns():
 
 
 # --- save_sheet ---
+
 
 def test_save_sheet_creates_excel_with_correct_data():
     x = np.array([700.0, 800.0, 900.0])

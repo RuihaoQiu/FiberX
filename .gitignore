@@ -61,3 +61,6 @@ data/
 # Vendor spectrometer SDKs (not redistributed)
 *.dll
 .venv/
+
+# Tool caches
+.ruff_cache/

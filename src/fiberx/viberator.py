@@ -1,11 +1,10 @@
-import time
+import binascii
 
 import serial
-import binascii
 
 
 class Viberator:
-    def __init__(self, port="COM15", baudrate=9600, temperature=37.00, speed=500):#COM3
+    def __init__(self, port="COM15", baudrate=9600, temperature=37.00, speed=500):  # COM3
         self.ser = None
         try:
             self.ser = serial.Serial(port=port, baudrate=baudrate, timeout=1)
@@ -115,7 +114,7 @@ if __name__ == "__main__":
     #  code = " ".join(viberator.open_clip())
     #  print(f"Open clip: {code}")
     #  code = ' '.join(viberator.close_clip())
-    #  print(f"Close clip: {code}")      
+    #  print(f"Close clip: {code}")
     #  viberator.start_viberation()
     #  print(f"Start viberation: {' '.join(viberator.code_list)}")
     #  viberator.stop_viberation()
@@ -125,6 +124,3 @@ if __name__ == "__main__":
     #  time.sleep(5)
     #  viberator.stop_viberation()
     #  viberator.turn_off()
-   
-
-

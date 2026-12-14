@@ -1,47 +1,100 @@
-## FiberX — 8-Channel Edition
+# FiberX
 
-FiberX is a desktop application for researchers analyzing spectra from optical fiber sensors.
-This edition drives up to **eight Ocean Optics spectrometers in parallel**, tracks the absorption
-dip of every channel in real time, and runs automated sample flows on a 3-axis stage.
+[![CI](https://github.com/RuihaoQiu/FiberX/actions/workflows/ci.yml/badge.svg)](https://github.com/RuihaoQiu/FiberX/actions/workflows/ci.yml)
+![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
+![Platform: Windows](https://img.shields.io/badge/platform-Windows-lightgrey)
 
-### Features
-- **8 parallel channels**: each spectrometer runs in its own worker process; partial setups
-  (fewer than eight devices) are supported.
-- **Real-time spectra and time series**: raw, reference-corrected and normalized spectra per
-  channel, plus centroid-vs-time plots.
-- **Sub-pixel dip tracking**: FFT cross-correlation against a reference frame (450–850 nm),
-  with upsampling and parabolic peak fitting; the raw minimum is overlaid for comparison.
-- **Denoising**: Gaussian smoothing with noise compression.
-- **Automated flows**: import a path from Excel (columns `位置`, `时间`, `样品名称`; template in
-  `path_template.xlsx`), edit it in the UI, and run it on the 3-axis controller and vibrator.
-- **Data export**: save spectra and centroid series for further analysis.
+**Eight fiber-optic sensors read in parallel, with every absorption dip tracked in real time.**
 
-### Requirements
-- Windows (the spectrometer SDK is a Windows DLL)
-- Python 3.10+
-- Ocean Optics SeaBreeze SDK: copy `SeaSDKx64.dll` into the project root. The DLL is
-  vendor software and is not included in this repository.
+[Hardware](docs/HARDWARE.md) · [Project layout](#project-layout) · [Single-channel version](https://github.com/RuihaoQiu/FiberX/tree/legacy)
 
-### Installation
-```bash
-python -m venv venv
-.\venv\Scripts\activate
-pip install -r requirements.txt
+FiberX is a desktop app for label-free binding experiments with optical fiber sensors. It reads up
+to eight Ocean Optics spectrometers at once, follows how the absorption dip of each fiber moves as
+molecules bind, and moves the probes across a 96-well plate on a 3-axis stage, so a whole assay
+runs from one recipe.
+
+![FiberX normalized spectra: eight absorption dips with their tracked centroids](docs/images/normalized.png)
+
+<sub>Screenshots show simulated spectra, drawn with
+[`scripts/make_screenshots.py`](scripts/make_screenshots.py).</sub>
+
+## What it shows
+
+| View | What you see |
+| --- | --- |
+| **光谱 (Spectra)** | Raw intensity from each spectrometer, live |
+| **归一化 (Normalized)** | Each spectrum divided by its reference, with the tracked dip marked |
+| **时序 (Time series)** | Dip position over time: tracked, smoothed, and the raw minimum for comparison |
+| **结果分析 (Analysis)** | Association and dissociation fits for a chosen pair of wells |
+
+![Dip position over time for eight channels: a binding step and a partial wash](docs/images/timeseries.png)
+
+## How a dip is tracked
+
+1. **Normalize.** Divide each spectrum by its reference and smooth it with a Gaussian filter.
+2. **Cross-correlate.** Within 450–850 nm, cross-correlate the curve with the channel's first
+   frame using FFTs, upsampled 16×.
+3. **Refine.** Fit a parabola to the correlation peak, which gives the shift to a fraction of a
+   pixel.
+4. **Smooth.** Keep the trend and damp the noise around it.
+
+The raw minimum is drawn alongside, so you can see what the tracking adds.
+
+## Run an assay
+
+- **Plan:** list the wells, times and sample names in Excel (template:
+  [`examples/path_template.xlsx`](examples/path_template.xlsx)), import them, and check or
+  edit each step in the app.
+- **Run:** FiberX moves the probes from well to well on schedule and records the dip position
+  of every channel. Temperature, shaking and the sample clip are set from the vibrator panel.
+- **Export:** save the reference spectra, normalized spectra and time series to Excel. Fit the
+  association and dissociation rate constants for a well pair in the Analysis tab.
+
+## Get started
+
+You need Windows, [uv](https://docs.astral.sh/uv/), and the Ocean Optics SeaBreeze SDK
+(`SeaSDKx64.dll`, not included; see [Hardware](docs/HARDWARE.md)).
+
+```powershell
+git clone https://github.com/RuihaoQiu/FiberX.git
+cd FiberX
+uv sync --locked
+copy C:\path\to\SeaSDKx64.dll .
+uv run fiberx
 ```
-Or with [uv](https://docs.astral.sh/uv/): `uv sync`.
 
-### Run
-```bash
-python autoflow.py
+Without uv: `pip install .` and then `fiberx`.
+
+## Project layout
+
+```
+src/fiberx/
+  app.py              the window: controls, plots and the assay runner
+  spectrometer.py     parallel acquisition, one worker process per spectrometer
+  controller3d.py     3-axis stage
+  viberator.py        temperature, shaking and sample clip
+  result_analysis.py  association and dissociation fits
+  file_io.py          result and report file names
+scripts/              device probe, read benchmark, screenshot generator
+tests/                pytest suite; hardware tests are marked
+docs/                 hardware notes and images
 ```
 
-### Tests
-```bash
-pytest -m "not hardware"
-```
-Tests marked `hardware` need spectrometers and the stage connected.
+## Development
 
-### Notes
-- The UI is in Chinese.
-- Default serial ports: stage `COM8`, vibrator `COM15` (see `controller3d.py`, `viberator.py`).
-- The original single-channel FiberX is on the `legacy` branch.
+```sh
+uv run pytest -m "not hardware"
+uv run ruff check .
+uv run ruff format --check .
+```
+
+CI runs all three on Windows for every push and pull request.
+
+## Status
+
+- The interface is in Chinese.
+- Windows only: the spectrometer SDK is a Windows DLL. The test suite also runs on macOS.
+- Stage positions and channel serial numbers are set for one lab's setup; change them in
+  `controller3d.py` and `spectrometer.py`.
+- The original single-channel FiberX is on the
+  [`legacy`](https://github.com/RuihaoQiu/FiberX/tree/legacy) branch.

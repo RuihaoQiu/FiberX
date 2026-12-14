@@ -1,6 +1,7 @@
-import pandas as pd
-import time
 import os
+import time
+
+import pandas as pd
 
 
 def make_result_file_name():
