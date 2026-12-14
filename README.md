@@ -6,7 +6,7 @@
 
 **Eight fiber-optic sensors read in parallel, with every absorption dip tracked in real time.**
 
-[One assay, step by step](#one-assay-step-by-step) · [Hardware](docs/HARDWARE.md) · [Project layout](#project-layout) · [Single-channel version](https://github.com/RuihaoQiu/FiberX/tree/legacy)
+**[Website](https://ruihaoqiu.github.io/FiberX/)** · [One assay, step by step](#one-assay-step-by-step) · [Hardware](docs/HARDWARE.md) · [Project layout](#project-layout) · [Single-channel version](https://github.com/RuihaoQiu/FiberX/tree/legacy)
 
 FiberX is a desktop app for label-free binding experiments with optical fiber sensors. It reads up
 to eight Ocean Optics spectrometers at once, follows how the absorption dip of each fiber moves as
