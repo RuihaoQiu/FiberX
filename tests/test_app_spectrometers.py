@@ -104,14 +104,28 @@ def test_fixed_control_sections_do_not_overlap(window, qt_app) -> None:
     qt_app.processEvents()
 
     assert not hasattr(window, "control_scroll_area")
-    assert window.tabs.geometry().bottom() < window.flow_frame.geometry().top()
+    assert window.plate_frame.geometry().bottom() < window.flow_frame.geometry().top()
 
-    last_plate_button = window.buttons_1[-1]
-    button_bottom = last_plate_button.mapTo(
-        window.tabs,
-        last_plate_button.rect().bottomRight(),
+    last_well = window.well_buttons["H12"]
+    well_bottom = last_well.mapTo(
+        window.plate_frame,
+        last_well.rect().bottomRight(),
     ).y()
-    assert button_bottom < window.tabs.height()
+    assert well_bottom < window.plate_frame.height()
+
+
+def test_clicking_a_well_adds_it_to_the_flow(window) -> None:
+    window.well_buttons["B7"].click()
+
+    assert window.get_all_inputs()[0] == "B7"
+
+
+def test_wells_in_the_flow_are_marked_until_cleared(window) -> None:
+    window.well_buttons["B7"].click()
+    marked = window.well_buttons["B7"].property("selected")
+    window.clear_textboxes()
+
+    assert (marked, window.well_buttons["B7"].property("selected")) == (True, False)
 
 
 def test_start_spectrometer_acquires_and_plots_all_channels(window) -> None:
@@ -260,9 +274,9 @@ def test_channel_buttons_toggle_matching_curves(window) -> None:
         normalized_color = to_hex(window.plot2_lines[channel_index].get_color())
         time_color = to_hex(window.plot3_smoothed_lines[channel_index].get_color())
 
-        assert spectrum_button.text() == f"Channel {channel_index + 1}"
-        assert normalized_button.text() == f"Channel {channel_index + 1}"
-        assert time_button.text() == f"Channel {channel_index + 1}"
+        assert spectrum_button.text() == f"●  CH{channel_index + 1}"
+        assert normalized_button.text() == f"●  CH{channel_index + 1}"
+        assert time_button.text() == f"●  CH{channel_index + 1}"
         assert spectrum_color in spectrum_button.styleSheet()
         assert normalized_color in normalized_button.styleSheet()
         assert time_color in time_button.styleSheet()

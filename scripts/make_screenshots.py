@@ -8,7 +8,7 @@ from unittest.mock import patch
 import numpy as np
 from PyQt6.QtWidgets import QApplication
 
-from fiberx import app
+from fiberx import app, style
 
 OUT = Path(sys.argv[1])
 PIXELS = 2048
@@ -16,6 +16,7 @@ WAVELENGTHS = np.linspace(340.0, 1020.0, PIXELS)
 DIP_CENTERS = [560, 585, 610, 635, 660, 685, 710, 735]
 DIP_WIDTH = 70.0
 SAMPLES = 360
+FLOW_STEPS = [("A1", "300", "PBS 基线"), ("A2", "600", "抗原 50 ug/mL"), ("A3", "300", "PBS 洗脱")]
 RNG = np.random.default_rng(7)
 
 
@@ -67,8 +68,11 @@ class SimulatedSpectrometers:
 
 def main() -> None:
     qt = QApplication(sys.argv)
+    qt.setStyleSheet(style.APP_QSS)
     with patch("fiberx.app.Controller3d"), patch("fiberx.app.Viberator"):
         window = app.App()
+    for well, seconds, sample in FLOW_STEPS:
+        window.add_textboxes(well, seconds, sample)
     window.resize(1920, 1080)
     window.show()
     qt.processEvents()
@@ -90,8 +94,9 @@ def main() -> None:
     window.update_plot3()
     window.auto_rescale2()
     window.auto_rescale3()
+    window.setFocus()
 
-    for index, name in enumerate(["spectra", "normalized", "timeseries"]):
+    for index, name in enumerate(["spectra", "normalized", "timeseries", "analysis"]):
         window.notebook.setCurrentIndex(index)
         for canvas in (window.canvas1, window.canvas2, window.canvas3):
             canvas.draw()

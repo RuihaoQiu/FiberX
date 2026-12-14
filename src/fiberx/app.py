@@ -7,9 +7,8 @@ import numpy as np
 import pandas as pd
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.backends.backend_qtagg import NavigationToolbar2QT as NavigationToolbar
-from matplotlib.colors import to_hex
 from matplotlib.lines import Line2D
-from PyQt6.QtCore import Qt, QThread, QTimer, pyqtSignal
+from PyQt6.QtCore import QSize, Qt, QThread, QTimer, pyqtSignal
 from PyQt6.QtWidgets import (
     QApplication,
     QFileDialog,
@@ -33,34 +32,35 @@ from PyQt6.QtWidgets import (
 )
 from scipy.ndimage import gaussian_filter1d
 
+from fiberx import style
 from fiberx.controller3d import Controller3d
 from fiberx.file_io import make_report_file_name, make_result_file_name
 from fiberx.result_analysis import analysis
 from fiberx.spectrometer import DEVICE_COUNT, SeaSdkError, SignalGenerator
 from fiberx.viberator import Viberator
 
+LEFT_COLUMN_MIN_WIDTH = 440
+VIBERATOR_CARD_HEIGHT = 200
+SPECTROMETER_CARD_HEIGHT = 248
+PLATE_CARD_HEIGHT = 286
+PLATE_ROWS = "ABCDEFGH"
+PLATE_COLUMNS = 12
+WELL_SIZE = 22
+CHANNELS_PER_ROW = 4
+SMALL_FIELD_WIDTH = 48
+FLOW_FIELD_WIDTH = 52
+CHANNEL_CHIP_SIZE = (78, 26)
+AUTO_BUTTON_WIDTH = 84
+TOOLBAR_HEIGHT = 34
+TOOLBAR_ICON_SIZE = 18
+
 
 def _make_channel_toggle_button(channel_index, color):
-    color_hex = to_hex(color)
-    button = QPushButton(f"Channel {channel_index + 1}")
+    button = QPushButton(f"●  CH{channel_index + 1}")
     button.setCheckable(True)
     button.setChecked(True)
-    button.setFixedSize(105, 28)
-    button.setStyleSheet(
-        f"""
-        QPushButton {{
-            color: {color_hex};
-            background-color: transparent;
-            border: 2px solid {color_hex};
-            border-radius: 4px;
-            font-weight: bold;
-        }}
-        QPushButton:checked {{
-            color: white;
-            background-color: {color_hex};
-        }}
-        """
-    )
+    button.setFixedSize(*CHANNEL_CHIP_SIZE)
+    button.setStyleSheet(style.channel_chip_qss(color))
     return button
 
 
@@ -73,11 +73,12 @@ class ViberatorWindow:
 
     def build_viberator_block(self):
         viber_frame = QGroupBox("振动台控制")
-        viber_frame.setFixedHeight(150)
+        viber_frame.setFixedHeight(VIBERATOR_CARD_HEIGHT)
         setup_layout = QGridLayout(viber_frame)
 
         input_frame = QWidget()
         input_layout = QGridLayout(input_frame)
+        input_layout.setContentsMargins(6, 0, 6, 0)
 
         label_int_time = QLabel("温度(°C):")
         input_layout.addWidget(label_int_time, 0, 0)
@@ -106,6 +107,7 @@ class ViberatorWindow:
         input_layout.addWidget(self.start_viber_button, 2, 0, 1, 2)
 
         self.pulse_viber_button = QPushButton("暂停振动")
+        style.set_variant(self.pulse_viber_button, style.STOP_VARIANT)
         self.pulse_viber_button.clicked.connect(self.stop_viberation)
         input_layout.addWidget(self.pulse_viber_button, 2, 2, 1, 2)
 
@@ -156,40 +158,48 @@ class SpectrometerControlWindow:
 
     def build_spec_block(self):
         setup_frame = QGroupBox("光谱仪控制")
-        setup_frame.setFixedHeight(260)
+        setup_frame.setFixedHeight(SPECTROMETER_CARD_HEIGHT)
         setup_layout = QGridLayout(setup_frame)
 
         input_frame = QWidget()
         input_layout = QGridLayout(input_frame)
+        input_layout.setContentsMargins(6, 0, 6, 0)
+        input_layout.setHorizontalSpacing(6)
+        input_layout.setVerticalSpacing(8)
+        caption = style.caption_label("积分时间 (ms)")
+        input_layout.addWidget(caption, 0, 0, 1, 2 * CHANNELS_PER_ROW)
 
+        colors = plt.get_cmap("tab10").colors
         self.int_entries = []
         for channel_index, integration_time_ms in enumerate(self.integration_times_ms):
-            row = channel_index // 2
-            column = (channel_index % 2) * 2
-            label = QLabel(f"通道{channel_index + 1}积分(ms):")
+            row = 1 + channel_index // CHANNELS_PER_ROW
+            column = (channel_index % CHANNELS_PER_ROW) * 2
+            tag = style.channel_tag_label(channel_index, colors[channel_index])
             entry = QLineEdit(str(integration_time_ms))
-            entry.setFixedWidth(70)
-            input_layout.addWidget(label, row, column)
+            entry.setFixedWidth(SMALL_FIELD_WIDTH)
+            input_layout.addWidget(tag, row, column)
             input_layout.addWidget(entry, row, column + 1)
             self.int_entries.append(entry)
 
-        sample_row = DEVICE_COUNT // 2
-        sample_label = QLabel("采样间隔(ms):")
-        input_layout.addWidget(sample_label, sample_row, 0)
+        sample_row = 1 + DEVICE_COUNT // CHANNELS_PER_ROW
+        input_layout.addWidget(style.caption_label("采样间隔 (ms)"), sample_row, 0, 1, 3)
 
         self.sample_interval_entry = QLineEdit()
         self.sample_interval_entry.setText(str(self.sample_interval_ms))
-        self.sample_interval_entry.setFixedWidth(70)
-        input_layout.addWidget(self.sample_interval_entry, sample_row, 1)
+        self.sample_interval_entry.setFixedWidth(SMALL_FIELD_WIDTH)
+        input_layout.addWidget(self.sample_interval_entry, sample_row, 3)
 
         button_frame = QWidget()
         button_layout = QGridLayout(button_frame)
+        button_layout.setContentsMargins(6, 0, 6, 0)
 
         self.start_button = QPushButton("打开光谱仪")
+        style.set_variant(self.start_button, style.PRIMARY)
         self.start_button.clicked.connect(self.start_all)
         button_layout.addWidget(self.start_button, 0, 0)
 
         self.stop_button = QPushButton("暂停光谱仪")
+        style.set_variant(self.stop_button, style.STOP_VARIANT)
         self.stop_button.clicked.connect(self.pulse_spec)
         button_layout.addWidget(self.stop_button, 0, 1)
 
@@ -374,51 +384,49 @@ class ControllerWindows:
         self.result_filepath = None
 
     def build_channel_block(self):
-        self.tabs = QTabWidget()
-        self.tabs.setFixedHeight(300)
-        self.tab1 = QWidget()
+        self.plate_frame = QFrame()
+        self.plate_frame.setObjectName("card")
+        self.plate_frame.setFixedHeight(PLATE_CARD_HEIGHT)
+        layout = QGridLayout(self.plate_frame)
+        layout.setContentsMargins(16, 14, 16, 12)
+        layout.setHorizontalSpacing(5)
+        layout.setVerticalSpacing(3)
+        center = Qt.AlignmentFlag.AlignCenter
 
-        self.tabs.addTab(self.tab1, "八通道")
-        self.build_tab_1()
+        layout.addWidget(style.title_label("孔板"), 0, 0, 1, 4)
+        hint = style.caption_label("点击孔位加入流程")
+        layout.addWidget(hint, 0, 4, 1, PLATE_COLUMNS - 3, Qt.AlignmentFlag.AlignRight)
+        for column in range(PLATE_COLUMNS):
+            layout.addWidget(style.caption_label(str(column + 1)), 1, column + 1, center)
 
-        self.layout.addWidget(self.tabs, 2, 0)
+        self.well_buttons = {}
+        for row, row_label in enumerate(PLATE_ROWS):
+            layout.addWidget(style.caption_label(row_label), row + 2, 0, center)
+            for column in range(PLATE_COLUMNS):
+                well = f"{row_label}{column + 1}"
+                button = self._make_well_button(well)
+                layout.addWidget(button, row + 2, column + 1, center)
+                self.well_buttons[well] = button
 
-    def build_tab_1(self):
-        self.tab1.layout = QGridLayout(self)
-        self.tab1.layout.setContentsMargins(6, 4, 6, 4)
-        self.tab1.layout.setHorizontalSpacing(4)
-        self.tab1.layout.setVerticalSpacing(2)
-        self.buttons_1 = []
-        X_labels = ["A", "B", "C", "D", "E", "F", "G", "H"]
+        self.layout.addWidget(self.plate_frame, 2, 0)
 
-        for i, label in enumerate(X_labels):
-            for j in range(12):
-                button_label = f"{label}{j + 1}"
-                button = QPushButton(button_label)
-                button.setFixedSize(30, 24)
-                button.setStyleSheet(
-                    """
-                            QPushButton {
-                                color: gray;
-                                background-color: white;
-                                border-radius: 12px;
-                                font-weight: bold;
-                            }
-                            QPushButton:hover {
-                                color: lightgray;
-                                background-color: #0089ff;
-                            }
-                        """
-                )
-                button.clicked.connect(lambda _, text=button_label: self.add_textboxes(text))
-                self.tab1.layout.addWidget(button, i, j)
-                self.buttons_1.append(button)
+    def _make_well_button(self, well):
+        button = QPushButton()
+        button.setToolTip(well)
+        button.setFixedSize(WELL_SIZE, WELL_SIZE)
+        button.setStyleSheet(style.WELL_QSS)
+        button.clicked.connect(lambda _, label=well: self.add_textboxes(label))
+        return button
 
-        self.tab1.setLayout(self.tab1.layout)
+    def _mark_well(self, well, selected):
+        button = self.well_buttons.get(str(well))
+        if button is None:
+            return
+        button.setProperty("selected", selected)
+        style.refresh_style(button)
 
     def build_flow_block(self):
         self.flow_frame = QGroupBox("3D流程控制")
-        self.flow_frame.setFixedHeight(240)
         self.flow_layout = QGridLayout(self.flow_frame)
 
         scroll_area = QScrollArea()
@@ -426,53 +434,67 @@ class ControllerWindows:
         self.scrollable_frame = QWidget()
         self.scrollable_layout = QVBoxLayout(self.scrollable_frame)
         self.inner_layout = QGridLayout()
+        self.inner_layout.setHorizontalSpacing(6)
+        self.inner_layout.setVerticalSpacing(6)
+        self.inner_layout.setColumnStretch(5, 1)
         scroll_area.setWidget(self.scrollable_frame)
-        self.flow_layout.addWidget(scroll_area, 0, 0, 1, 2)
+        self.flow_layout.addWidget(scroll_area, 0, 0, 1, 4)
         self.scrollable_layout.addLayout(self.inner_layout)
 
         self.start_flow_button = QPushButton("开始测试")
+        style.set_variant(self.start_flow_button, style.PRIMARY)
         self.start_flow_button.clicked.connect(self.start_flow)
-        self.flow_layout.addWidget(self.start_flow_button, 1, 0)
+        self.flow_layout.addWidget(self.start_flow_button, 1, 0, 1, 2)
 
         self.stop_flow_button = QPushButton("停止测试")
+        style.set_variant(self.stop_flow_button, style.STOP_VARIANT)
         self.stop_flow_button.clicked.connect(self.stop_flow)
-        self.flow_layout.addWidget(self.stop_flow_button, 1, 1)
+        self.flow_layout.addWidget(self.stop_flow_button, 1, 2, 1, 2)
 
         self.import_path_button = QPushButton("导入路径")
         self.import_path_button.clicked.connect(self.import_path)
-        self.flow_layout.addWidget(self.import_path_button, 2, 0)
 
         self.clear_flow_button = QPushButton("清除路径")
         self.clear_flow_button.clicked.connect(self.clear_textboxes)
-        self.flow_layout.addWidget(self.clear_flow_button, 2, 1)
 
         self.export_data_button = QPushButton("导出数据")
         self.export_data_button.clicked.connect(self.save_results)
-        self.flow_layout.addWidget(self.export_data_button, 3, 0)
 
         self.back_to_origin_button = QPushButton("回到原点")
         self.back_to_origin_button.clicked.connect(self.back_to_origin)
-        self.flow_layout.addWidget(self.back_to_origin_button, 3, 1)
+
+        secondary_buttons = (
+            self.import_path_button,
+            self.clear_flow_button,
+            self.export_data_button,
+            self.back_to_origin_button,
+        )
+        for column, button in enumerate(secondary_buttons):
+            button.setStyleSheet(style.SMALL_BUTTON_QSS)
+            self.flow_layout.addWidget(button, 2, column)
 
         self.layout.addWidget(self.flow_frame, 3, 0)
 
     def add_textboxes(self, label_text, time_text="50", sample_text=""):
         self.record_counter += 1
 
-        label1 = QLabel(f"{self.record_counter}. 位置:")
+        label1 = QLabel(str(self.record_counter))
+        label1.setStyleSheet(f"color: {style.MUTED}; font-weight: 600;")
         textbox1 = QLineEdit(self)
         textbox1.setText(f"{label_text}")
+        textbox1.setFixedWidth(FLOW_FIELD_WIDTH)
 
-        label2 = QLabel("时间(秒): ")
+        label2 = QLabel("时间(s)")
         textbox2 = QLineEdit(self)
         textbox2.setText(str(time_text))
+        textbox2.setFixedWidth(FLOW_FIELD_WIDTH)
 
-        label3 = QLabel("样品名称: ")
+        label3 = QLabel("样品")
         textbox3 = QLineEdit(self)
         textbox3.setText(str(sample_text))
 
-        label1.setAlignment(Qt.AlignmentFlag.AlignTop)
         textbox1.setAlignment(Qt.AlignmentFlag.AlignTop)
+        self._mark_well(label_text, True)
 
         self.inner_layout.addWidget(label1, self.record_counter - 1, 0)
         self.inner_layout.addWidget(textbox1, self.record_counter - 1, 1)
@@ -485,6 +507,8 @@ class ControllerWindows:
         for i in range(self.inner_layout.count()):
             self.inner_layout.itemAt(i).widget().deleteLater()
         self.record_counter = 0
+        for well in self.well_buttons:
+            self._mark_well(well, False)
 
     def import_path(self):
         file, _ = QFileDialog.getOpenFileName(self, "导入路径", "", "Excel 文件 (*.xlsx *.xls)")
@@ -870,16 +894,12 @@ class SpectrometerTab1:
         tab1_layout = QGridLayout(tab1)
 
         plot_frame = QFrame(tab1)
-        plot_frame.setFixedWidth(1400)
         plot_frame_layout = QVBoxLayout(plot_frame)
         plot_frame.setLayout(plot_frame_layout)
         tab1_layout.addWidget(plot_frame, 0, 0, 3, 3)
 
         fig1, self.ax1 = plt.subplots()
-        fig1.subplots_adjust(left=0.1, right=0.98, bottom=0.1, top=0.95)
-
-        self.ax1.set_xlabel("Wavelength")
-        self.ax1.set_ylabel("Intensity")
+        style.style_axes(self.ax1, "Wavelength (nm)", "Intensity (counts)")
         colors = plt.get_cmap("tab10").colors
         self.plot1_lines = []
         for channel_index in range(DEVICE_COUNT):
@@ -912,12 +932,13 @@ class SpectrometerTab1:
         plot_frame_layout.addLayout(channel_button_layout)
 
         auto_button = QPushButton("自适应")
-        auto_button.setFixedWidth(100)
+        auto_button.setFixedWidth(AUTO_BUTTON_WIDTH)
         auto_button.clicked.connect(self.auto_rescale1)
         tab1_layout.addWidget(auto_button, 3, 0)
 
         toolbar = NavigationToolbar(self.canvas1, plot_frame)
-        toolbar.setFixedHeight(50)
+        toolbar.setFixedHeight(TOOLBAR_HEIGHT)
+        toolbar.setIconSize(QSize(TOOLBAR_ICON_SIZE, TOOLBAR_ICON_SIZE))
         tab1_layout.addWidget(toolbar, 3, 1, 1, 1)
 
     def auto_rescale1(self):
@@ -956,16 +977,12 @@ class SpectrometerTab2:
         tab2_layout = QGridLayout(tab2)
 
         plot_frame = QFrame(tab2)
-        plot_frame.setFixedWidth(1400)
         plot_frame_layout = QVBoxLayout(plot_frame)
         plot_frame.setLayout(plot_frame_layout)
         tab2_layout.addWidget(plot_frame, 0, 0, 3, 3)
 
         fig2, self.ax2 = plt.subplots()
-        fig2.subplots_adjust(left=0.1, right=0.98, bottom=0.1, top=0.95)
-
-        self.ax2.set_xlabel("Wavelength")
-        self.ax2.set_ylabel("Normalized Intensity (%)")
+        style.style_axes(self.ax2, "Wavelength (nm)", "Normalized intensity (%)")
         colors = plt.get_cmap("tab10").colors
         self.plot2_lines = []
         self.plot2_centroid_lines = []
@@ -1008,12 +1025,13 @@ class SpectrometerTab2:
         plot_frame_layout.addLayout(channel_button_layout)
 
         auto_button = QPushButton("自适应")
-        auto_button.setFixedWidth(100)
+        auto_button.setFixedWidth(AUTO_BUTTON_WIDTH)
         auto_button.clicked.connect(self.auto_rescale2)
         tab2_layout.addWidget(auto_button, 3, 0)
 
         toolbar = NavigationToolbar(self.canvas2, plot_frame)
-        toolbar.setFixedHeight(50)
+        toolbar.setFixedHeight(TOOLBAR_HEIGHT)
+        toolbar.setIconSize(QSize(TOOLBAR_ICON_SIZE, TOOLBAR_ICON_SIZE))
         tab2_layout.addWidget(toolbar, 3, 1, 1, 1)
 
     def auto_rescale2(self):
@@ -1072,9 +1090,7 @@ class SpectrometerTab3:
         tab3_layout.addWidget(plot_frame, 0, 0, 3, 3)
 
         fig3, self.ax3 = plt.subplots()
-        fig3.subplots_adjust(left=0.1, right=0.98, bottom=0.1, top=0.95)
-        self.ax3.set_xlabel("Time")
-        self.ax3.set_ylabel("Wavelength")
+        style.style_axes(self.ax3, "Time (s)", "Dip wavelength (nm)")
         colors = plt.get_cmap("tab10").colors
         self.plot3_centroid_lines = []
         self.plot3_smoothed_lines = []
@@ -1130,12 +1146,13 @@ class SpectrometerTab3:
         plot_frame_layout.addLayout(channel_button_layout)
 
         auto_button = QPushButton("自适应")
-        auto_button.setFixedWidth(100)
+        auto_button.setFixedWidth(AUTO_BUTTON_WIDTH)
         auto_button.clicked.connect(self.auto_rescale3)
         tab3_layout.addWidget(auto_button, 3, 0)
 
         toolbar = NavigationToolbar(self.canvas3, plot_frame)
-        toolbar.setFixedHeight(50)
+        toolbar.setFixedHeight(TOOLBAR_HEIGHT)
+        toolbar.setIconSize(QSize(TOOLBAR_ICON_SIZE, TOOLBAR_ICON_SIZE))
         tab3_layout.addWidget(toolbar, 3, 1, 1, 1)
 
     def auto_rescale3(self):
@@ -1250,10 +1267,7 @@ class SpectrometerTab4:
         plot_layout = QGridLayout(plot_frame)
 
         fig4, self.ax4 = plt.subplots()
-        fig4.subplots_adjust(left=0.1, right=0.95, bottom=0.1, top=0.95)
-        self.ax4.set_xlabel("Time")
-        self.ax4.set_ylabel("Wavelength")
-        # self.ax4.legend()
+        self._style_analysis_axes()
 
         self.canvas4 = FigureCanvas(fig4)
         plot_layout.addWidget(self.canvas4)
@@ -1295,9 +1309,14 @@ class SpectrometerTab4:
         k_on = k_b / (c / m * 10e-6)
         return k_on
 
+    def _style_analysis_axes(self):
+        style.style_axes(self.ax4, "Time (s)", "Shift (nm)")
+        self.ax4.figure.subplots_adjust(left=0.08, right=0.98, bottom=0.16, top=0.95)
+
     def analyze(self):
         # 清空画布和表格
         self.ax4.clear()
+        self._style_analysis_axes()
         self.table.clear()
         self.results = []
         for entry in self.entries:
@@ -1468,8 +1487,13 @@ class App(
     def init_UI(self):
         self.setWindowTitle("FiberX")
         self.central_widget = QWidget()
+        self.central_widget.setObjectName("central")
         self.setCentralWidget(self.central_widget)
         self.layout = QGridLayout(self.central_widget)
+        self.layout.setContentsMargins(16, 16, 16, 16)
+        self.layout.setHorizontalSpacing(14)
+        self.layout.setVerticalSpacing(12)
+        self.layout.setColumnMinimumWidth(0, LEFT_COLUMN_MIN_WIDTH)
         self.layout.setColumnStretch(1, 1)
 
     def closeEvent(self, event):
@@ -1489,8 +1513,10 @@ class App(
 
 def main() -> None:
     app = QApplication(sys.argv)
+    app.setStyleSheet(style.APP_QSS)
     window = App()
     window.showMaximized()
+    window.setFocus()
     sys.exit(app.exec())
 
 
