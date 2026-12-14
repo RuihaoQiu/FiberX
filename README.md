@@ -44,4 +44,4 @@ Tests marked `hardware` need spectrometers and the stage connected.
 ### Notes
 - The UI is in Chinese.
 - Default serial ports: stage `COM8`, vibrator `COM15` (see `controller3d.py`, `viberator.py`).
-- The original single-channel FiberX is on the `main` branch.
+- The original single-channel FiberX is on the `legacy` branch.
